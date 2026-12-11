@@ -1,0 +1,20 @@
+## code to prepare `blm_params` dataset goes here
+blm_params <- tibble::tribble(
+  ~analyte , ~a       , ~b       , ~lwr     , ~upr     , ~blm.soft.name ,
+  "t"      , NA_real_ , NA_real_ , 10       ,  25      , "Temp"         ,
+  "pH"     , NA_real_ , NA_real_ ,  4.9     ,   9.2    , "pH"           ,
+  "Cu.d"   , NA_real_ , NA_real_ , NA_real_ , NA_real_ , "Cu"           ,
+  "DOC"    , NA_real_ , NA_real_ ,  0.05    ,  29.65   , "DOC"          ,
+  "HA"     , NA_real_ , NA_real_ , 10       ,  60      , "HA"           ,
+  "Ca"     , 0.96     , -2.29    ,  0.204   , 120.24   , "Ca"           ,
+  "Mg"     , 0.91     , -3.09    ,  0.0204  ,  51.9    , "Mg"           ,
+  "Na"     , 0.92     , -2.47    ,  0.16    , 236.9    , "Na"           ,
+  "K"      , 0.86     , -3.89    ,  0.039   , 156      , "K"            ,
+  "SO4"    , 1.45     , -5.59    ,  0.096   , 278.4    , "SO4"          ,
+  "Cl"     , 1.15     , -3.82    ,  0.32    , 279.72   , "Cl"           ,
+  "Alk"    , 0.88     , -0.41    ,  1.99    , 360      , "Alkalinity"   ,
+  "S"      , NA_real_ , NA_real_ , NA_real_ , NA_real_ , "S"            ,
+  "Cond"   , NA_real_ , NA_real_ , NA_real_ , NA_real_ , NA_character_  ,
+  "TOC"    , NA_real_ , NA_real_ , NA_real_ , NA_real_ , NA_character_  ,
+  "Cu.t"   , NA_real_ , NA_real_ , NA_real_ , NA_real_ , NA_character_  ,
+)

@@ -14,7 +14,7 @@
 metalCriteria <- function(hardness, analyte, toxicity = c('acute', 'chronic')) {
   stopifnot(
     hardness > 0 | is.na(hardness),
-    analyte %in% kHardnessConstants$analyte
+    analyte %in% hardness_constants$analyte
   )
   if (any(analyte %in% c('Cd', 'Cu'))) {
     warning(
@@ -24,7 +24,7 @@ metalCriteria <- function(hardness, analyte, toxicity = c('acute', 'chronic')) {
   }
   toxicity <- match.arg(toxicity)
   #n         <- length(hardness)
-  const <- kHardnessConstants[kHardnessConstants$toxicity == toxicity, ]
+  const <- hardness_constants[hardness_constants$toxicity == toxicity, ]
   i <- match(analyte, const$analyte)
   const <- const[i, ]
   #hardness <- pmin(400, pmax(25, hardness))

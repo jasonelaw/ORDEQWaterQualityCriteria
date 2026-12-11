@@ -19,7 +19,7 @@ formatForBLM(
 
 \item{sample}{a vector of sample identifiers}
 
-\item{analyte}{a vector of analyte names: must match name variable of unexported \code{kBLMParams} data.frame}
+\item{analyte}{a vector of analyte names: must match name variable of unexported \code{blm_params} data.frame}
 
 \item{result}{a vector of concentrations}
 

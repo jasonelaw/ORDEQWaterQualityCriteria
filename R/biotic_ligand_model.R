@@ -3,7 +3,7 @@
 #'Format data for BLM model.
 #'@param location a vector of location identifiers
 #'@param sample a vector of sample identifiers
-#'@param analyte a vector of analyte names: must match name variable of unexported \code{kBLMParams} data.frame
+#'@param analyte a vector of analyte names: must match name variable of unexported \code{blm_params} data.frame
 #'@param result a vector of concentrations
 #'@param ecoregion the ecoregion to allow regional defaults. Currently not used.
 #'@param limit should the output be limited to samples with dissolved copper (or total copper if \code{total = TRUE}).
@@ -19,7 +19,7 @@ formatForBLM <- function(
   total = FALSE
 ) {
   map <- getOption('blm.analyte.map')
-  checkmate::assertSubset(ecoregion, kBLMEcoregionDefaults$ecoregion)
+  checkmate::assertSubset(ecoregion, blm_ecoregion_defaults$ecoregion)
   analyte <- factor(as.character(analyte), levels = map, labels = names(map))
   x <- data.frame(
     location,
@@ -58,9 +58,9 @@ formatForBLM <- function(
 #'@export
 imputeBLM <- function(x, HA = 10, S = 1e-6) {
   f <- function(x, cond) {
-    i <- match(cur_column(), kBLMParams$analyte)
-    a <- kBLMParams$a[i]
-    b <- kBLMParams$b[i]
+    i <- match(cur_column(), blm_params$analyte)
+    a <- blm_params$a[i]
+    b <- blm_params$b[i]
     if_else(is.na(x), exp(log(cond) * a + b), x)
   }
 
@@ -73,9 +73,9 @@ imputeBLM <- function(x, HA = 10, S = 1e-6) {
     )
 }
 # imputeBLM <- function(x, HA = 10, S = 1e-6){
-#   k <- !is.na(kBLMParams$a)
-#   a <- setNames(kBLMParams$a[k], kBLMParams$analyte[k])
-#   b <- setNames(kBLMParams$b[k], kBLMParams$analyte[k])
+#   k <- !is.na(blm_params$a)
+#   a <- setNames(blm_params$a[k], blm_params$analyte[k])
+#   b <- setNames(blm_params$b[k], blm_params$analyte[k])
 #   # a%o%x + b
 #   f <- function(x, a, b) exp(sweep(log(x) %o% a, 2, -b))
 #   i <- names(a)
@@ -91,7 +91,7 @@ imputeBLM <- function(x, HA = 10, S = 1e-6) {
 # }
 #
 # imputeBLM2 <- function(x, HA = 10, S = 1e-6) {
-#   par <- kBLMParams |>
+#   par <- blm_params |>
 #     dplyr::filter(!is.na(a)) |>
 #     dplyr::select(analyte, a, b) |>
 #     tibble::column_to_rownames("analyte")
@@ -102,7 +102,7 @@ imputeBLM <- function(x, HA = 10, S = 1e-6) {
 
 getBLMData <- function() {
   map <- getOption('blm.analyte.map')
-  #kBLMParams$analyte
-  kBLMParams$input <- plyr:::mapvalues(kBLMParams$analyte, names(map), map)
-  kBLMParams
+  #blm_params$analyte
+  blm_params$input <- plyr:::mapvalues(blm_params$analyte, names(map), map)
+  blm_params
 }

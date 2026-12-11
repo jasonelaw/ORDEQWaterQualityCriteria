@@ -10,6 +10,13 @@ Description: Functions for calculating Oregon Department of Environmental Qualit
 License: MIT + file LICENSE
 LazyLoad: yes
 Imports: 
+    dplyr,
+    purrr,
+    tibble,
     tidyr
 Config/roxygen2/version: 8.1.1
 RoxygenNote: 7.3.3
+Encoding: UTF-8
+Depends: 
+    R (>= 3.5)
+LazyData: true
