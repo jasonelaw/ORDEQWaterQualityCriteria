@@ -14,10 +14,15 @@ aluminum_criteria(pH, hardness, DOC)
 \item{DOC}{dissolved organic carbon, should be between 0.08 and 12}
 }
 \value{
-A `tibble` with acute and chronic water quality standards along with genus geometric mean values.
+A `tibble` with acute and chronic water quality standards along with
+  genus geometric mean values.
 }
 \description{
-Calculate Aluminum Standard
+Calculates the US EPA's 2018 aluminum [aquatic life
+criteria](https://www.epa.gov/wqc/2018-final-aquatic-life-criteria-aluminum-freshwater).
+This code is vectorized on the inputs and calculates the standard quickly,
+even for large datasets. Several issues with EPA's existing R code have been
+fixed here.
 }
 \examples{
 aluminum_criteria(7, 100, 3)

@@ -79,29 +79,14 @@ final304a_data <- function() {
 }
 
 # Load function to run 304(a) aluminum MLRs  ----------------------------------------------------
-criteria_calc <- function(pH, hardness, DOC, data = final304a_data()) {
+criteria_calc2 <- function(pH, hardness, DOC, data = final304a_data()) {
   # check inputs against bounds, apply caps if necessary
-  fv <- function(gmv, rnk) {
-    n <- length(gmv)
-    p <- rnk / (n + 1)
-
-    s2 <- (sum(log(gmv)^2) - ((sum(log(gmv))^2) / 4)) /
-      (sum(p) - ((sum(sqrt(p))^2) / 4))
-    fv <- exp(
-      (sqrt(s2) * sqrt(0.05)) + (sum(log(gmv)) - (sqrt(s2) * sum(sqrt(p)))) / 4
-    )
-    fv
-  }
-
-  round_final <- function(x) {
-    digits <- 2 - (1 + trunc(log10(abs(x))))
-    round(x, digits = digits)
-  }
 
   # MLRs
   data$Normalized_Conc <- ifelse(
     data$Grouping == "Invertebrate",
     # if invertebrate, apply invertebrate MLR
+    # model.matrix(~ log(doc) + ph + I(ph^2) + log(h) + ph:log(h), data = m)
     exp(
       log(data$EC_LC) -
         0.597 * (log(data$DOC) - log(DOC)) -
@@ -134,13 +119,14 @@ criteria_calc <- function(pH, hardness, DOC, data = final304a_data()) {
   # generate ranked GMAV/GMCV table - table is grouped by data
   summary <- summary |>
     dplyr::mutate(
-      rank = rank(gmv, ties.method = "first")
+      rank = rank(gmv, ties.method = "first"),
+      n = n()
     ) |>
     dplyr::filter(rank %in% 1:4)
 
   fv <- summary |>
     dplyr::summarize(
-      FV = fv(gmv, rank)
+      FV = fv(gmv, rank, n)
     )
 
   ranks <- summary |>
@@ -163,14 +149,113 @@ criteria_calc <- function(pH, hardness, DOC, data = final304a_data()) {
   )
 }
 
+# First attempt - pretty slow.
+aluminum_criteria2 <- function(pH, hardness, DOC) {
+  clamp <- function(x, min, max) {
+    pmax(pmin(x, max), min)
+  }
+
+  if (any(pH > 10.5 | pH < 5)) {
+    warning("Some pH data outside MLR model bounds; limiting to 5-10.5")
+    pH <- clamp(pH, 5, 10.5)
+  }
+
+  if (any(hardness > 430 | hardness < 0.01)) {
+    warning(
+      "Some hardness data outside MLR model bounds; limiting to 0.01 - 430"
+    )
+    # original calculation only set values <= 0 to 0.01, which makes little to
+    # no sense
+    hardness <- clamp(hardness, 0.01, 430)
+  }
+
+  if (any(DOC > 12 | DOC < 0.08)) {
+    warning("Some DOC data outside MLR model bounds; limiting to 0.08 - 12")
+    # original calculation only set values <= 0 to 0.08, which again makes no sense
+    DOC <- clamp(DOC, 0.08, 12)
+  }
+
+  input <- tibble::tibble(pH = pH, hardness = hardness, DOC = DOC)
+  purrr::list_rbind(purrr::pmap(input, criteria_calc2))
+}
+
+# ph <- c(6.5, 7.5)
+# doc <- c(2, 3)
+# hardness <- c(50, 100)
+round_final <- function(x) {
+  digits <- 2 - (1 + trunc(log10(abs(x))))
+  round(x, digits = digits)
+}
+
+fv <- function(gmv, rnk, n) {
+  #n <- length(gmv)
+  p <- rnk / (n + 1)
+
+  s2 <- (sum(log(gmv)^2) - ((sum(log(gmv))^2) / 4)) /
+    (sum(p) - ((sum(sqrt(p))^2) / 4))
+  fv <- exp(
+    (sqrt(s2) * sqrt(0.05)) + (sum(log(gmv)) - (sqrt(s2) * sum(sqrt(p)))) / 4
+  )
+  fv
+}
+
+mlr <- function(formula, b, data) {
+  mf <- model.frame(formula, data)
+  m <- model.matrix(formula, mf)
+  m %*% b
+}
+
+# Normalize toxicity data using regression equation, coefficients, and the values being calculated.
+norm_pred <- function(formula, b, data, x) {
+  data_p <- mlr(formula, b, data)
+  x_p <- mlr(formula, b, x)
+  data$norm_conc <- log(data$EC_LC) -
+    outer(
+      data_p[,, drop = TRUE],
+      x_p[,, drop = TRUE],
+      FUN = "-"
+    )
+  data |> dplyr::select(data, Genus, Species, norm_conc)
+}
+
+# This function operates across on a
+gmv <- function(x) {
+  x <- x |>
+    dplyr::group_by(data, Genus, Species)
+  smv <- rowsum(x$norm_conc, dplyr::group_indices(x), reorder = TRUE) /
+    dplyr::group_size(x)
+
+  x <- x |>
+    dplyr::summarise(ns = dplyr::n(), .groups = "drop_last")
+  gmv <- rowsum(smv, dplyr::group_indices(x), reorder = TRUE) /
+    dplyr::group_size(x)
+  x <- x |> summarize(n = n(), .groups = "drop_last")
+  x$gmv <- as.data.frame(exp(gmv))
+  x |>
+    dplyr::select(-n) |>
+    tidyr::unpack(gmv) |>
+    tidyr::pivot_longer(
+      -dplyr::all_of(c("data", "Genus")),
+      names_to = "order",
+      values_to = "gmv"
+    ) |>
+    dplyr::ungroup()
+}
 
 #' Calculate Aluminum Standard
+#'
+#' Calculates the US EPA's 2018 aluminum [aquatic life
+#' criteria](https://www.epa.gov/wqc/2018-final-aquatic-life-criteria-aluminum-freshwater).
+#' This code is vectorized on the inputs and calculates the standard quickly,
+#' even for large datasets. Several issues with EPA's existing R code have been
+#' fixed here.
 #'
 #' @param pH pH value, should be between 5 and 10.5
 #' @param hardness hardness, should be between 0.01 and 430
 #' @param DOC dissolved organic carbon, should be between 0.08 and 12
 #'
-#' @returns A `tibble` with acute and chronic water quality standards along with genus geometric mean values.
+#' @returns A `tibble` with acute and chronic water quality standards along with
+#'   genus geometric mean values.
 #' @export
 #'
 #' @examples
@@ -199,7 +284,72 @@ aluminum_criteria <- function(pH, hardness, DOC) {
     # original calculation only set values <= 0 to 0.08, which again makes no sense
     DOC <- clamp(DOC, 0.08, 12)
   }
+  x <- data.frame(pH = pH, DOC = DOC, Hardness = hardness)
+  data <- final304a_data()
+  data <- split(data, data$Grouping)
+  b <- list(
+    Invertebrate = c(-32.523, 0.597, 8.802, 2.089, -0.491, -0.23),
+    Vertebrate = c(-7.371, 2.209, 2.041, 1.862, -0.232, -0.261)
+  )
+  fm <- list(
+    Invertebrate = ~ log(DOC) +
+      pH +
+      log(Hardness) +
+      I(pH^2) +
+      pH:log(Hardness),
+    Vertebrate = ~ log(DOC) +
+      pH +
+      log(Hardness) +
+      pH:log(Hardness) +
+      pH:log(DOC)
+  )
 
-  input <- tibble::tibble(pH = pH, hardness = hardness, DOC = DOC)
-  purrr::list_rbind(purrr::pmap(input, criteria_calc))
+  # Calculate normalized concentration using separate regression models for
+  # Invert/Verts and combine the results
+  args <- list(formula = fm, b = b, data = data)
+  norm_conc <- purrr::pmap(args, norm_pred, x = x)
+  norm_conc <- purrr::list_rbind(norm_conc, names_to = "Grouping")
+
+  # Calcuate GMAV
+  ret <- gmv(norm_conc)
+
+  ret <- ret |>
+    #group_by(order) |>
+    dplyr::mutate(
+      rnk = rank(gmv, ties.method = "first"),
+      n = n(),
+      .by = c(order, data)
+    ) |>
+    dplyr::slice_min(rnk, n = 4, by = c(order, data))
+
+  fv_data <- ret |>
+    dplyr::summarize(
+      fv = fv(gmv, rnk, n),
+      .by = c(data, order)
+    ) |>
+    tidyr::pivot_wider(
+      id_cols = order,
+      names_from = data,
+      values_from = fv
+    ) |>
+    dplyr::rename(FAV = Acute, CCC = Chronic) |>
+    dplyr::mutate(
+      CMC = FAV / 2,
+      Final_CMC = round_final(CMC),
+      Final_CCC = round_final(CCC)
+    ) |>
+    arrange(order)
+
+  taxa_data <- ret |>
+    tidyr::pivot_wider(
+      id_cols = order,
+      names_from = c(data, Genus),
+      values_from = gmv
+    ) |>
+    arrange(order)
+  cbind(
+    x,
+    fv_data |> select(-order),
+    taxa_data |> select(-order)
+  )
 }
