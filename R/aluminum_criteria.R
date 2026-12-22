@@ -120,7 +120,7 @@ criteria_calc2 <- function(pH, hardness, DOC, data = final304a_data()) {
   summary <- summary |>
     dplyr::mutate(
       rank = rank(gmv, ties.method = "first"),
-      n = n()
+      n = dplyr::n()
     ) |>
     dplyr::filter(rank %in% 1:4)
 
