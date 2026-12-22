@@ -231,7 +231,7 @@ gmv <- function(x) {
     dplyr::summarise(ns = dplyr::n(), .groups = "drop_last")
   gmv <- rowsum(smv, dplyr::group_indices(x), reorder = TRUE) /
     dplyr::group_size(x)
-  x <- x |> dplyr::summarise(n = n(), .groups = "drop_last")
+  x <- x |> dplyr::summarise(n = dplyr::n(), .groups = "drop_last")
   x$gmv <- as.data.frame(exp(gmv))
 
   x |>
@@ -320,7 +320,7 @@ aluminum_criteria <- function(pH, hardness, DOC) {
     #group_by(order) |>
     dplyr::mutate(
       rnk = rank(gmv, ties.method = "first"),
-      n = n(),
+      n = dplyr::n(),
       .by = c(order, data)
     ) |>
     dplyr::slice_min(rnk, n = 4, by = c(order, data))
