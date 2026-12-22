@@ -109,10 +109,10 @@ criteria_calc2 <- function(pH, hardness, DOC, data = final304a_data()) {
   # calculate SMVs and calculate GMVs - take geomean of unique SMAVs
   summary <- data |>
     dplyr::group_by(data, Genus, Species) |>
-    dplyr::summarize(
+    dplyr::summarise(
       smv = exp(mean(log(Normalized_Conc)))
     ) |>
-    dplyr::summarize(
+    dplyr::summarise(
       gmv = exp(mean(log(smv)))
     )
 
@@ -125,7 +125,7 @@ criteria_calc2 <- function(pH, hardness, DOC, data = final304a_data()) {
     dplyr::filter(rank %in% 1:4)
 
   fv <- summary |>
-    dplyr::summarize(
+    dplyr::summarise(
       FV = fv(gmv, rank, n)
     )
 
@@ -209,12 +209,14 @@ mlr <- function(formula, b, data) {
 norm_pred <- function(formula, b, data, x) {
   data_p <- mlr(formula, b, data)
   x_p <- mlr(formula, b, x)
-  data$norm_conc <- log(data$EC_LC) -
+  m <- log(data$EC_LC) -
     outer(
       data_p[,, drop = TRUE],
       x_p[,, drop = TRUE],
       FUN = "-"
     )
+  colnames(m) <- 1:ncol(m)
+  data$norm_conc <- m
   data |> dplyr::select(data, Genus, Species, norm_conc)
 }
 
@@ -229,8 +231,9 @@ gmv <- function(x) {
     dplyr::summarise(ns = dplyr::n(), .groups = "drop_last")
   gmv <- rowsum(smv, dplyr::group_indices(x), reorder = TRUE) /
     dplyr::group_size(x)
-  x <- x |> summarize(n = n(), .groups = "drop_last")
+  x <- x |> dplyr::summarise(n = n(), .groups = "drop_last")
   x$gmv <- as.data.frame(exp(gmv))
+
   x |>
     dplyr::select(-n) |>
     tidyr::unpack(gmv) |>
@@ -323,7 +326,7 @@ aluminum_criteria <- function(pH, hardness, DOC) {
     dplyr::slice_min(rnk, n = 4, by = c(order, data))
 
   fv_data <- ret |>
-    dplyr::summarize(
+    dplyr::summarise(
       fv = fv(gmv, rnk, n),
       .by = c(data, order)
     ) |>
@@ -347,9 +350,13 @@ aluminum_criteria <- function(pH, hardness, DOC) {
       values_from = gmv
     ) |>
     arrange(order)
-  cbind(
-    x,
-    fv_data |> select(-order),
-    taxa_data |> select(-order)
-  )
+  # cbind(
+  #   x,
+  #   fv_data |> select(-order),
+  #   taxa_data |> select(-order)
+  # )
+  fv_data |>
+    inner_join(taxa_data, by = "order") |>
+    mutate(order = as.integer(sub("^V", "", order))) |>
+    arrange(order)
 }
