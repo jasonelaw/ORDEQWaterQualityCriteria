@@ -341,7 +341,7 @@ aluminum_criteria <- function(pH, hardness, DOC) {
       Final_CMC = round_final(CMC),
       Final_CCC = round_final(CCC)
     ) |>
-    arrange(order)
+    dplyr::arrange(order)
 
   taxa_data <- ret |>
     tidyr::pivot_wider(
@@ -349,14 +349,14 @@ aluminum_criteria <- function(pH, hardness, DOC) {
       names_from = c(data, Genus),
       values_from = gmv
     ) |>
-    arrange(order)
+    dplyr::arrange(order)
   # cbind(
   #   x,
   #   fv_data |> select(-order),
   #   taxa_data |> select(-order)
   # )
   fv_data |>
-    inner_join(taxa_data, by = "order") |>
-    mutate(order = as.integer(sub("^V", "", order))) |>
-    arrange(order)
+    dplyr::inner_join(taxa_data, by = "order") |>
+    dplyr::mutate(order = as.integer(sub("^V", "", order))) |>
+    dplyr::arrange(order)
 }
